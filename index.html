@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control de Sorteos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .container {
+            max-width: 600px;
+        }
+        input, select {
+            border: 1px solid #d1d5db;
+        }
+        .text-red-600 {
+            color: #dc2626;
+        }
+        .text-green-600 {
+            color: #16a34a;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 p-4 min-h-screen flex items-center justify-center">
+
+    <div class="container bg-white p-6 rounded-lg shadow-xl w-full">
+        <h1 class="text-3xl font-bold text-center mb-6 text-gray-800">Control de Sorteos</h1>
+        
+        <!-- Mensaje de alerta personalizado -->
+        <div id="custom-alert" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+            <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+                <div class="mt-3 text-center">
+                    <h3 class="text-lg leading-6 font-medium text-gray-900">Atención</h3>
+                    <div class="mt-2 px-7 py-3">
+                        <p id="alert-message" class="text-sm text-gray-500"></p>
+                    </div>
+                    <div class="items-center px-4 py-3">
+                        <button id="alert-ok-btn" class="px-4 py-2 bg-blue-500 text-white text-base font-medium rounded-md w-full shadow-sm hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            OK
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sección Principal -->
+        <div id="main-screen">
+            <div id="sorteo-input" class="space-y-4 mb-6 p-4 border rounded-lg bg-gray-50">
+                <h2 class="text-xl font-semibold mb-2">Nuevo Sorteo</h2>
+                <div>
+                    <label for="fecha" class="block text-gray-700 font-medium">Fecha del Sorteo</label>
+                    <input type="date" id="fecha" class="mt-1 p-2 w-full rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+            </div>
+            
+            <div class="flex flex-col md:flex-row md:space-x-2 space-y-2 md:space-y-0">
+                <button id="iniciarSorteoBtn" class="flex-1 bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 transition duration-300 shadow">Iniciar Sorteo</button>
+                <button id="abrirExistenteBtn" class="flex-1 bg-indigo-600 text-white py-2 px-4 rounded-md hover:bg-indigo-700 transition duration-300 shadow">Abrir Sorteo Existente</button>
+                <button id="cobroBtn" class="flex-1 bg-yellow-500 text-white py-2 px-4 rounded-md hover:bg-yellow-600 transition duration-300 shadow">Cobro por Clientes</button>
+            </div>
+        </div>
+        
+        <!-- Historial de Sorteos -->
+        <div id="historial-sorteos-container" class="hidden mt-6">
+            <h2 class="text-2xl font-bold mb-4 text-center">Abrir Sorteo Existente</h2>
+            <div id="historial-lista" class="space-y-4">
+                <!-- La lista de sorteos se inserta aquí por JS -->
+            </div>
+            <button id="backToMainFromHistorialBtn" class="w-full mt-4 bg-gray-600 text-white py-2 px-4 rounded-md hover:bg-gray-700 transition duration-300 shadow">Volver</button>
+        </div>
+
+        <!-- Sección de Clientes -->
+        <div id="cliente-select-container" class="hidden space-y-4 p-4 border rounded-lg bg-gray-50">
+            <h2 class="text-xl font-semibold mb-2">Seleccionar Cliente</h2>
+            <div class="flex items-center space-x-2">
+                <input type="text" id="cliente-input" class="mt-1 p-2 w-full rounded-md shadow-sm" placeholder="Nombre del Cliente">
+                <button id="cliente-voice-btn" class="p-2 bg-gray-300 rounded-md hover:bg-gray-400 transition duration-300">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-gray-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a4 4 0 01-4-4V7a4 4 0 018 0v1a4 4 0 01-4 4z" />
+                    </svg>
+                </button>
+            </div>
+            <button id="seleccionarClienteBtn" class="w-full bg-indigo-600 text-white py-2 px-4 rounded-md hover:bg-indigo-700 transition duration-300 shadow">Continuar con este Cliente</button>
+        </div>
+
+        <!-- Sección de Apuestas -->
+        <div id="apuesta-form-container" class="hidden space-y-4 p-4 border rounded-lg bg-gray-50">
+            <h2 class="text-xl font-semibold mb-2">Apuesta para: <span id="cliente-actual" class="font-bold text-blue-600"></span></h2>
+            <div class="space-y-2">
+                <div>
+                    <label for="numero" class="block text-gray-700 font-medium">Número</label>
+                    <div class="flex items-center space-x-2">
+                        <input type="number" id="numero" class="mt-1 p-2 w-full rounded-md shadow-sm" placeholder="Ej. 1234">
+                        <button id="numero-voice-btn" class="p-2 bg-gray-300 rounded-md hover:bg-gray-400 transition duration-300">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-gray-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a4 4 0 01-4-4V7a4 4 0 018 0v1a4 4 0 01-4 4z" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <div>
+                    <label for="dinero" class="block text-gray-700 font-medium">Dinero (B/.)</label>
+                    <div class="flex items-center space-x-2">
+                        <input type="number" id="dinero" class="mt-1 p-2 w-full rounded-md shadow-sm" placeholder="Ej. 10.50" step="0.01">
+                        <button id="dinero-voice-btn" class="p-2 bg-gray-300 rounded-md hover:bg-gray-400 transition duration-300">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-gray-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a4 4 0 01-4-4V7a4 4 0 018 0v1a4 4 0 01-4 4z" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <div>
+                    <span class="block text-gray-700 font-medium">Tiempos</span>
+                    <span id="tiempos" class="mt-1 block p-2 rounded-md bg-gray-200 text-gray-600 font-mono">0.00</span>
+                </div>
+            </div>
+            <div class="flex space-x-2">
+                <button id="agregarBtn" class="w-1/2 bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700 transition duration-300 shadow">Agregar Número</button>
+                <button id="cambiarClienteBtn" class="w-1/2 bg-gray-600 text-white py-2 px-4 rounded-md hover:bg-gray-700 transition duration-300 shadow">Cambiar Cliente</button>
+            </div>
+            <div class="flex flex-col space-y-2 mt-2">
+                <button id="shareClienteBtn" class="w-full bg-purple-600 text-white py-2 px-4 rounded-md hover:bg-purple-700 transition duration-300 shadow">Compartir Apuestas del Cliente</button>
+                <button id="cerrarSorteoBtn" class="w-full bg-red-600 text-white py-2 px-4 rounded-md hover:bg-red-700 transition duration-300 shadow">Cerrar Sorteo</button>
+            </div>
+        </div>
+
+        <!-- Lista de Apuestas -->
+        <div id="apuestas-lista" class="mt-6 hidden">
+            <h2 class="text-2xl font-bold mb-4 text-gray-800 text-center">Apuestas del Sorteo</h2>
+            <div id="apuestas-container" class="space-y-4">
+                <!-- Las apuestas se insertan aquí por JS -->
+            </div>
+        </div>
+
+        <!-- Reporte de Cierre -->
+        <div id="reporte-cierre" class="mt-6 hidden">
+            <h2 class="text-2xl font-bold mb-4 text-center">Reporte de Cierre</h2>
+            <div class="p-4 border rounded-lg bg-gray-50">
+                <div class="grid grid-cols-3 font-bold text-gray-700 mb-2 border-b-2 pb-1">
+                    <span>Número</span>
+                    <span>Tiempos</span>
+                    <span>Dinero</span>
+                </div>
+                <div id="reporte-contenido" class="space-y-2">
+                    <!-- El reporte de cierre se inserta aquí por JS -->
+                </div>
+                <div id="total-dinero-sorteo" class="mt-4 text-center p-3 bg-gray-300 rounded-lg"></div>
+            </div>
+            <button id="shareReporteBtn" class="w-full mt-4 bg-purple-600 text-white py-2 px-4 rounded-md hover:bg-purple-700 transition duration-300 shadow">Compartir Reporte</button>
+            <button id="volverBtn" class="w-full mt-2 bg-gray-600 text-white py-2 px-4 rounded-md hover:bg-gray-700 transition duration-300 shadow">Volver a la Pantalla Principal</button>
+        </div>
+
+        <!-- Sección de Cobro -->
+        <div id="cobro-container" class="hidden mt-6">
+            <h2 class="text-2xl font-bold mb-4 text-center">Cobro por Clientes</h2>
+            <div id="cobro-lista" class="space-y-4">
+                <!-- La lista de cobros se inserta aquí por JS -->
+            </div>
+            <button id="backToMainBtn" class="w-full mt-4 bg-gray-600 text-white py-2 px-4 rounded-md hover:bg-gray-700 transition duration-300 shadow">Volver</button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const iniciarSorteoBtn = document.getElementById('iniciarSorteoBtn');
+            const abrirExistenteBtn = document.getElementById('abrirExistenteBtn');
+            const cobroBtn = document.getElementById('cobroBtn');
+            const backToMainBtn = document.getElementById('backToMainBtn');
+            const backToMainFromHistorialBtn = document.getElementById('backToMainFromHistorialBtn');
+            const volverBtn = document.getElementById('volverBtn');
+            const mainScreen = document.getElementById('main-screen');
+            const historialSorteosContainer = document.getElementById('historial-sorteos-container');
+            const historialLista = document.getElementById('historial-lista');
+            const cobroContainer = document.getElementById('cobro-container');
+            const clienteSelectContainer = document.getElementById('cliente-select-container');
+            const apuestaFormContainer = document.getElementById('apuesta-form-container');
+            const clienteInput = document.getElementById('cliente-input');
+            const seleccionarClienteBtn = document.getElementById('seleccionarClienteBtn');
+            const clienteActualSpan = document.getElementById('cliente-actual');
+            const apuestasLista = document.getElementById('apuestas-lista');
+            const reporteCierre = document.getElementById('reporte-cierre');
+            const fechaInput = document.getElementById('fecha');
+            const numeroInput = document.getElementById('numero');
+            const dineroInput = document.getElementById('dinero');
+            const tiemposSpan = document.getElementById('tiempos');
+            const agregarBtn = document.getElementById('agregarBtn');
+            const cambiarClienteBtn = document.getElementById('cambiarClienteBtn');
+            const cerrarSorteoBtn = document.getElementById('cerrarSorteoBtn');
+            const apuestasContainer = document.getElementById('apuestas-container');
+            const reporteContenido = document.getElementById('reporte-contenido');
+            const shareReporteBtn = document.getElementById('shareReporteBtn');
+            const cobroLista = document.getElementById('cobro-lista');
+            const shareClienteBtn = document.getElementById('shareClienteBtn');
+
+            const clienteVoiceBtn = document.getElementById('cliente-voice-btn');
+            const numeroVoiceBtn = document.getElementById('numero-voice-btn');
+            const dineroVoiceBtn = document.getElementById('dinero-voice-btn');
+
+            const customAlert = document.getElementById('custom-alert');
+            const alertMessage = document.getElementById('alert-message');
+            const alertOkBtn = document.getElementById('alert-ok-btn');
+
+            const STORAGE_KEY_SORTEOS = 'control-sorteos-data';
+            const STORAGE_KEY_COBROS = 'control-cobros-data';
+            let sorteoActual = null;
+            let clienteActual = null;
+            let sorteos = JSON.parse(localStorage.getItem(STORAGE_KEY_SORTEOS)) || [];
+            let cobros = JSON.parse(localStorage.getItem(STORAGE_KEY_COBROS)) || {};
+
+            function showMessage(message) {
+                alertMessage.textContent = message;
+                customAlert.classList.remove('hidden');
+            }
+
+            alertOkBtn.addEventListener('click', () => {
+                customAlert.classList.add('hidden');
+            });
+
+            function guardarDatos() {
+                localStorage.setItem(STORAGE_KEY_SORTEOS, JSON.stringify(sorteos));
+                localStorage.setItem(STORAGE_KEY_COBROS, JSON.stringify(cobros));
+            }
+
+            function limpiarFormularioApuesta() {
+                numeroInput.value = '';
+                dineroInput.value = '';
+                tiemposSpan.textContent = '0.00';
+            }
+
+            function actualizarTiempos() {
+                const dinero = parseFloat(dineroInput.value);
+                if (!isNaN(dinero) && dinero > 0) {
+                    const tiempos = dinero / 0.20;
+                    tiemposSpan.textContent = tiempos.toFixed(2);
+                } else {
+                    tiemposSpan.textContent = '0.00';
+                }
+            }
+
+            function renderizarApuestas() {
+                if (!sorteoActual) return;
+                apuestasContainer.innerHTML = '';
+                
+                const apuestasPorCliente = sorteoActual.apuestas.reduce((acc, apuesta) => {
+                    if (!acc[apuesta.cliente]) {
+                        acc[apuesta.cliente] = [];
+                    }
+                    acc[apuesta.cliente].push(apuesta);
+                    return acc;
+                }, {});
+
+                let isFirstClient = true;
+
+                for (const cliente in apuestasPorCliente) {
+                    const clienteDiv = document.createElement('div');
+                    
+                    if (!isFirstClient) {
+                        clienteDiv.classList.add('border-t-2', 'border-green-600', 'pt-4');
+                    }
+                    isFirstClient = false;
+                    
+                    clienteDiv.className += ' p-3 bg-white rounded-lg shadow-sm';
+                    clienteDiv.innerHTML = `<h3 class="font-bold text-gray-800 text-lg mb-2">${cliente}</h3>`;
+                    
+                    const headerDiv = document.createElement('div');
+                    headerDiv.className = 'grid grid-cols-2 font-bold text-gray-700 mb-1 pb-1';
+                    headerDiv.innerHTML = `
+                        <span>Número</span>
+                        <span>Dinero</span>
+                    `;
+                    clienteDiv.appendChild(headerDiv);
+
+                    apuestasPorCliente[cliente].forEach(apuesta => {
+                        const apuestaDiv = document.createElement('div');
+                        apuestaDiv.className = 'grid grid-cols-2 text-sm text-gray-600 mb-1';
+                        apuestaDiv.innerHTML = `
+                            <span>${apuesta.numero}</span>
+                            <span>B/.${apuesta.dinero.toFixed(2)}</span>
+                        `;
+                        clienteDiv.appendChild(apuestaDiv);
+                    });
+                    apuestasContainer.appendChild(clienteDiv);
+                }
+            }
+            
+            // Función para el reconocimiento de voz
+            function startVoiceRecognition(inputElement) {
+                if (!('SpeechRecognition' in window) && !('webkitSpeechRecognition' in window)) {
+                    showMessage('Tu navegador no soporta el reconocimiento de voz.');
+                    return;
+                }
+
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                const recognition = new SpeechRecognition();
+                recognition.lang = 'es-ES';
+                recognition.interimResults = false;
+                recognition.maxAlternatives = 1;
+
+                recognition.start();
+
+                recognition.onresult = (event) => {
+                    const transcript = event.results[0][0].transcript;
+                    if (inputElement === dineroInput) {
+                        const numberValue = transcript.replace(/[^\d.,]/g, '').replace(',', '.');
+                        inputElement.value = parseFloat(numberValue).toFixed(2);
+                    } else {
+                        inputElement.value = transcript;
+                    }
+                    inputElement.dispatchEvent(new Event('input'));
+                };
+
+                recognition.onerror = (event) => {
+                    showMessage('Error en el reconocimiento de voz: ' + event.error);
+                };
+            }
+
+            clienteVoiceBtn.addEventListener('click', () => startVoiceRecognition(clienteInput));
+            numeroVoiceBtn.addEventListener('click', () => startVoiceRecognition(numeroInput));
+            dineroVoiceBtn.addEventListener('click', () => startVoiceRecognition(dineroInput));
+
+            iniciarSorteoBtn.addEventListener('click', () => {
+                const fecha = fechaInput.value;
+                if (!fecha) {
+                    showMessage('Por favor, ingresa una fecha para el sorteo.');
+                    return;
+                }
+                
+                const fechaYaExiste = sorteos.some(s => s.fecha === fecha);
+                if (fechaYaExiste) {
+                     showMessage('Ya existe un sorteo para esta fecha. Debes cerrarlo para iniciar uno nuevo.');
+                     return;
+                }
+
+                sorteoActual = {
+                    fecha: fecha,
+                    apuestas: [],
+                    cerrado: false
+                };
+                sorteos.push(sorteoActual);
+                guardarDatos();
+                
+                mainScreen.classList.add('hidden');
+                clienteSelectContainer.classList.remove('hidden');
+                apuestasLista.classList.remove('hidden');
+                reporteCierre.classList.add('hidden');
+                cobroContainer.classList.add('hidden');
+                renderizarApuestas();
+            });
+            
+            seleccionarClienteBtn.addEventListener('click', () => {
+                const clienteNombre = clienteInput.value.trim();
+                if (!clienteNombre) {
+                    showMessage('Por favor, ingresa un nombre de cliente.');
+                    return;
+                }
+                clienteActual = clienteNombre;
+                clienteActualSpan.textContent = clienteActual;
+                
+                clienteSelectContainer.classList.add('hidden');
+                apuestaFormContainer.classList.remove('hidden');
+                limpiarFormularioApuesta();
+            });
+
+            cambiarClienteBtn.addEventListener('click', () => {
+                apuestaFormContainer.classList.add('hidden');
+                clienteSelectContainer.classList.remove('hidden');
+                clienteInput.value = '';
+                clienteActual = null;
+            });
+
+            dineroInput.addEventListener('input', actualizarTiempos);
+
+            agregarBtn.addEventListener('click', () => {
+                if (!sorteoActual || !clienteActual) {
+                    showMessage('Por favor, inicia un sorteo y selecciona un cliente primero.');
+                    return;
+                }
+
+                const numero = numeroInput.value.trim();
+                const dinero = parseFloat(dineroInput.value);
+
+                if (!numero || isNaN(dinero) || dinero <= 0) {
+                    showMessage('Por favor, llena los campos de número y dinero correctamente.');
+                    return;
+                }
+
+                const tiempos = dinero / 0.20;
+                sorteoActual.apuestas.push({ cliente: clienteActual, numero, dinero, tiempos });
+                guardarDatos();
+                renderizarApuestas();
+                limpiarFormularioApuesta();
+            });
+
+            cerrarSorteoBtn.addEventListener('click', () => {
+                if (!sorteoActual) {
+                    showMessage('No hay un sorteo activo para cerrar.');
+                    return;
+                }
+
+                if (sorteoActual.apuestas.length === 0) {
+                    showMessage('No hay apuestas para cerrar. Agrega al menos una apuesta.');
+                    return;
+                }
+
+                sorteoActual.cerrado = true;
+                guardarDatos();
+
+                const resumenNumeros = {};
+                let totalDineroSorteo = 0;
+
+                sorteoActual.apuestas.forEach(apuesta => {
+                    const { numero, tiempos, dinero } = apuesta;
+                    if (!resumenNumeros[numero]) {
+                        resumenNumeros[numero] = { tiempos: 0, dinero: 0 };
+                    }
+                    resumenNumeros[numero].tiempos += tiempos;
+                    resumenNumeros[numero].dinero += dinero;
+                    totalDineroSorteo += dinero;
+                });
+                
+                const numerosOrdenados = Object.keys(resumenNumeros).sort((a, b) => parseInt(a) - parseInt(b));
+
+                reporteContenido.innerHTML = '';
+                
+                numerosOrdenados.forEach(numero => {
+                    const item = document.createElement('div');
+                    item.className = 'grid grid-cols-3 p-2 bg-gray-200 rounded-md';
+                    item.innerHTML = `
+                        <span>${numero}</span>
+                        <span class="font-bold text-red-600">${resumenNumeros[numero].tiempos.toFixed(2)}</span>
+                        <span>B/.${resumenNumeros[numero].dinero.toFixed(2)}</span>
+                    `;
+                    reporteContenido.appendChild(item);
+                });
+                
+                document.getElementById('total-dinero-sorteo').innerHTML = `<p class="font-bold text-lg">Total de dinero del sorteo: B/.${totalDineroSorteo.toFixed(2)}</p>`;
+
+                apuestaFormContainer.classList.add('hidden');
+                clienteSelectContainer.classList.add('hidden');
+                apuestasLista.classList.add('hidden');
+                reporteCierre.classList.remove('hidden');
+                mainScreen.classList.add('hidden');
+
+                sorteoActual = null;
+                clienteActual = null;
+            });
+
+            shareReporteBtn.addEventListener('click', () => {
+                const reporteElement = document.getElementById('reporte-cierre');
+                const fecha = sorteos.find(s => s.apuestas.length > 0 && s.apuestas[0].fecha === sorteos.find(s => s.cerrado).apuestas[0].fecha)?.fecha || 'Sorteo';
+                
+                const originalButtonText = shareReporteBtn.textContent;
+                shareReporteBtn.textContent = 'Preparando imagen...';
+                shareReporteBtn.disabled = true;
+
+                html2canvas(reporteElement, {
+                    scale: 2,
+                    backgroundColor: '#ffffff'
+                }).then(canvas => {
+                    canvas.toBlob(blob => {
+                        const file = new File([blob], `Reporte_Sorteo_${fecha}.png`, { type: 'image/png' });
+                        const filesArray = [file];
+
+                        if (navigator.share && navigator.canShare && navigator.canShare({ files: filesArray })) {
+                            navigator.share({
+                                files: filesArray,
+                                title: `Reporte de Sorteo ${fecha}`,
+                                text: 'Aquí está el reporte de cierre del sorteo en formato de imagen.'
+                            }).catch(error => console.log('Error al compartir', error));
+                        } else {
+                            const link = document.createElement('a');
+                            link.href = URL.createObjectURL(blob);
+                            link.download = `Reporte_Sorteo_${fecha}.png`;
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+                            showMessage('La función de compartir no está disponible. La imagen se ha descargado.');
+                        }
+                    }, 'image/png');
+
+                    shareReporteBtn.textContent = originalButtonText;
+                    shareReporteBtn.disabled = false;
+                }).catch(error => {
+                    console.error("Error al generar la imagen del reporte:", error);
+                    showMessage("Ocurrió un error al generar la imagen para compartir.");
+                    shareReporteBtn.textContent = originalButtonText;
+                    shareReporteBtn.disabled = false;
+                });
+            });
+
+            shareClienteBtn.addEventListener('click', () => {
+                if (!sorteoActual || !clienteActual) {
+                    showMessage('Por favor, selecciona un cliente para compartir sus apuestas.');
+                    return;
+                }
+
+                const apuestasCliente = sorteoActual.apuestas.filter(apuesta => apuesta.cliente === clienteActual);
+                if (apuestasCliente.length === 0) {
+                    showMessage(`El cliente ${clienteActual} no ha realizado ninguna apuesta.`);
+                    return;
+                }
+
+                let shareText = `¡Hola! Aquí están tus apuestas para el sorteo del ${sorteoActual.fecha}:\n\n`;
+                let totalDineroCliente = 0;
+                
+                shareText += `Número: ${apuestasCliente.map(a => a.numero).join(', ')}\n`;
+                shareText += `Dinero: ${apuestasCliente.map(a => `B/.${a.dinero.toFixed(2)}`).join(', ')}\n\n`;
+
+                apuestasCliente.forEach(apuesta => {
+                    totalDineroCliente += apuesta.dinero;
+                });
+
+                shareText += `\nTotal de tus apuestas: B/.${totalDineroCliente.toFixed(2)}`;
+
+                if (navigator.share) {
+                    navigator.share({
+                        title: `Apuestas de ${clienteActual}`,
+                        text: shareText
+                    }).catch(error => console.log('Error al compartir', error));
+                } else {
+                    showMessage('La función de compartir no está disponible en este dispositivo.');
+                }
+            });
+
+
+            // Lógica de Cobro
+            cobroBtn.addEventListener('click', () => {
+                mainScreen.classList.add('hidden');
+                cobroContainer.classList.remove('hidden');
+                reporteCierre.classList.add('hidden');
+
+                renderizarCobros();
+            });
+
+            backToMainBtn.addEventListener('click', () => {
+                cobroContainer.classList.add('hidden');
+                mainScreen.classList.remove('hidden');
+            });
+            
+            volverBtn.addEventListener('click', () => {
+                reporteCierre.classList.add('hidden');
+                mainScreen.classList.remove('hidden');
+            });
+            
+            abrirExistenteBtn.addEventListener('click', () => {
+                mainScreen.classList.add('hidden');
+                historialSorteosContainer.classList.remove('hidden');
+                renderizarHistorialSorteos();
+            });
+            
+            backToMainFromHistorialBtn.addEventListener('click', () => {
+                historialSorteosContainer.classList.add('hidden');
+                mainScreen.classList.remove('hidden');
+            });
+
+            function renderizarCobros() {
+                cobroLista.innerHTML = '';
+                const deudas = calcularDeudas();
+                
+                if (Object.keys(deudas).length === 0) {
+                    cobroLista.innerHTML = '<p class="text-center text-gray-500">No hay deudas pendientes.</p>';
+                    return;
+                }
+
+                for (const cliente in deudas) {
+                    const esPagado = cobros[cliente] && cobros[cliente].pagado;
+                    const estadoTexto = esPagado ? 'Pagado' : 'Pendiente';
+                    const estadoClase = esPagado ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600';
+                    const botonTexto = esPagado ? 'Marcar como Pendiente' : 'Marcar como Pagado';
+                    const botonClase = esPagado ? 'bg-red-500 hover:bg-red-600' : 'bg-green-500 hover:bg-green-600';
+
+                    const item = document.createElement('div');
+                    item.className = `p-4 rounded-lg shadow-md flex items-center justify-between ${esPagado ? 'bg-green-50' : 'bg-red-50'}`;
+                    item.innerHTML = `
+                        <div>
+                            <p class="font-bold text-gray-800">${cliente}</p>
+                            <p class="text-sm text-gray-600">Total adeudado: <span class="font-semibold">B/.${deudas[cliente].toFixed(2)}</span></p>
+                        </div>
+                        <div class="flex flex-col items-center">
+                            <span class="font-bold text-sm px-2 py-1 rounded-md ${estadoClase}">${estadoTexto}</span>
+                            <button data-cliente="${cliente}" class="mt-2 px-3 py-1 text-xs text-white rounded-md ${botonClase} transition duration-300">
+                                ${botonTexto}
+                            </button>
+                        </div>
+                    `;
+                    cobroLista.appendChild(item);
+                }
+
+                cobroLista.querySelectorAll('button').forEach(button => {
+                    button.addEventListener('click', (e) => {
+                        const cliente = e.target.dataset.cliente;
+                        cobros[cliente] = cobros[cliente] || {};
+                        cobros[cliente].pagado = !cobros[cliente].pagado;
+                        guardarDatos();
+                        renderizarCobros();
+                    });
+                });
+            }
+
+            function calcularDeudas() {
+                const deudas = {};
+                sorteos.filter(s => s.cerrado).forEach(sorteo => {
+                    sorteo.apuestas.forEach(apuesta => {
+                        if (!deudas[apuesta.cliente]) {
+                            deudas[apuesta.cliente] = 0;
+                        }
+                        if (!cobros[apuesta.cliente] || !cobros[apuesta.cliente].pagado) {
+                            deudas[apuesta.cliente] += apuesta.dinero;
+                        }
+                    });
+                });
+
+                for (const cliente in deudas) {
+                    if (cobros[cliente] && cobros[cliente].pagado) {
+                        delete deudas[cliente];
+                    }
+                }
+                
+                return deudas;
+            }
+            
+            function renderizarHistorialSorteos() {
+                historialLista.innerHTML = '';
+                const sorteosCerrados = sorteos.filter(s => s.cerrado);
+                
+                if (sorteosCerrados.length === 0) {
+                    historialLista.innerHTML = '<p class="text-center text-gray-500">No hay sorteos cerrados para abrir.</p>';
+                    return;
+                }
+                
+                sorteosCerrados.forEach((sorteo, index) => {
+                    const item = document.createElement('div');
+                    item.className = 'p-4 rounded-lg shadow-md flex items-center justify-between bg-white';
+                    item.innerHTML = `
+                        <p class="font-bold text-gray-800">Sorteo del: ${sorteo.fecha}</p>
+                        <button data-index="${index}" class="abrir-sorteo-btn px-3 py-1 text-sm text-white rounded-md bg-blue-500 hover:bg-blue-600 transition duration-300">
+                            Abrir
+                        </button>
+                    `;
+                    historialLista.appendChild(item);
+                });
+                
+                historialLista.querySelectorAll('.abrir-sorteo-btn').forEach(button => {
+                    button.addEventListener('click', (e) => {
+                        const index = e.target.dataset.index;
+                        sorteoActual = sorteos[index];
+                        
+                        historialSorteosContainer.classList.add('hidden');
+                        clienteSelectContainer.classList.remove('hidden');
+                        apuestasLista.classList.remove('hidden');
+                        renderizarApuestas();
+                    });
+                });
+            }
+        });
+    </script>
+</body>
+</html>
