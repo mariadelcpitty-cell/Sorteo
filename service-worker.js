@@ -1,27 +1,39 @@
-// Nombre del caché. Incrementa el número para forzar la actualización del service worker.
-const CACHE_NAME = 'sorteo-app-cache-v1';
+const CACHE_NAME = 'saldo-magico-v1';
 const urlsToCache = [
-    '/sorteo.html',
-    '/manifest.json',
+    '/',
+    '/index.html',
     'https://cdn.tailwindcss.com',
-    'https://html2canvas.hertzen.com/dist/html2canvas.min.js',
-    'https://placehold.co/48x48/16a34a/ffffff?text=S',
-    'https://placehold.co/512x512/16a34a/ffffff?text=S'
+    // Puedes agregar otras URLs de assets si las tienes
 ];
 
-// Instalar el service worker y almacenar los recursos en caché
-self.addEventListener('install', event => {
+self.addEventListener('install', (event) => {
+    // Instala el service worker y guarda los archivos en caché
     event.waitUntil(
         caches.open(CACHE_NAME)
-            .then(cache => {
-                console.log('Opened cache');
+            .then((cache) => {
+                console.log('Caché abierto');
                 return cache.addAll(urlsToCache);
             })
     );
 });
 
-// Activar el service worker y limpiar cachés antiguos
-self.addEventListener('activate', event => {
+self.addEventListener('fetch', (event) => {
+    // Intercepta las peticiones de red y sirve los archivos desde la caché si están disponibles
+    event.respondWith(
+        caches.match(event.request)
+            .then((response) => {
+                // Caché hit - devuelve la respuesta de la caché
+                if (response) {
+                    return response;
+                }
+                // No hay respuesta en la caché, continúa con la petición de red
+                return fetch(event.request);
+            })
+    );
+});
+
+self.addEventListener('activate', (event) => {
+    // Limpia los cachés antiguos
     const cacheWhitelist = [CACHE_NAME];
     event.waitUntil(
         caches.keys().then(cacheNames => {
@@ -33,20 +45,5 @@ self.addEventListener('activate', event => {
                 })
             );
         })
-    );
-});
-
-// Interceptar solicitudes de red y servir desde el caché si está disponible
-self.addEventListener('fetch', event => {
-    event.respondWith(
-        caches.match(event.request)
-            .then(response => {
-                // Si está en el caché, lo devuelve
-                if (response) {
-                    return response;
-                }
-                // Si no, realiza la solicitud de red
-                return fetch(event.request);
-            })
     );
 });
